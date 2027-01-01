@@ -35,7 +35,10 @@
     cells.push(value);return cells;
   }
   function detect(header) {
-    if(header.includes('\t'))return {format:'tsv',split:s=>s.split('\t')};
+    if(header.includes('\t')) {
+      const fields=header.split('\t').map(s=>s.trim().toLowerCase());
+      if(required.every(k=>fields.includes(k)))return {format:'tsv',split:s=>s.split('\t')};
+    }
     for(const [delimiter,format] of [[',','csv-comma'],[';','csv-semicolon']]){
       const cells=csvLine(header,delimiter)?.map(s=>s.trim().toLowerCase());
       if(cells && required.every(k=>cells.includes(k)))return {format,split:s=>csvLine(s,delimiter)};
@@ -47,7 +50,91 @@
     let shared=0; for(const t of a)if(b.has(t))shared++;
     return shared/(a.size+b.size-shared);
   }
-  function audit(raw) {
+  // Only accept the subset that can be represented by the single-answer model.
+  // Never recover by guessing a key or discarding an unsupported question.
+  function readGift(lines, accept, add) {
+    let block = [], start = 0;
+    function parseBlock() {
+      if (!block.length) return;
+      const source = block.join('\n');
+      block = [];
+      let at = 0, line = start, title = '';
+      const fail = (code, where = line) => add('error', where, code);
+      function skipSpace() {
+        while (at < source.length && /\s/u.test(source[at])) {
+          if (source[at++] === '\n') line++;
+        }
+      }
+      function field(stop) {
+        let value = '';
+        while (at < source.length && !stop.includes(source[at])) {
+          let c = source[at++];
+          if (c === '\\') {
+            if (at >= source.length || !'\\~=#{}:'.includes(source[at])) return null;
+            c = source[at++];
+          }
+          value += c;
+        }
+        return value.trim();
+      }
+      skipSpace();
+      if (source.startsWith('$CATEGORY:', at)) return fail('GIFT_CATEGORY');
+      if (source.startsWith('::', at)) {
+        at += 2;
+        title = field(':\n');
+        if (!title || !source.startsWith('::', at)) return fail('GIFT_TITLE');
+        at += 2;
+        skipSpace();
+      }
+      if (source.startsWith('[plain]', at)) at += 7;
+      else if (/^\[(html|markdown|moodle|plain|format)\]/i.test(source.slice(at))) {
+        return fail('GIFT_FORMAT');
+      }
+      const question = field('{}~=#\n');
+      if (question === null) return fail('GIFT_ESCAPE');
+      if (!question) return fail('QUESTION');
+      skipSpace();
+      if (source[at++] !== '{') return fail('GIFT_STRUCTURE');
+      const options = [];
+      let correct = '';
+      skipSpace();
+      while (at < source.length && source[at] !== '}') {
+        const marker = source[at++];
+        if (marker === '#') return fail(options.length ? 'GIFT_FEEDBACK' : 'GIFT_TYPE');
+        if (marker !== '=' && marker !== '~') return fail('GIFT_TYPE');
+        if (options.length === 4) return fail('GIFT_COUNT');
+        if (marker === '=' && correct) return fail('GIFT_KEY');
+        const text = field('{}~=#\n');
+        if (text === null) return fail('GIFT_ESCAPE');
+        if (!text) return fail('GIFT_EMPTY_OPTION');
+        if (/^%|->/u.test(text)) return fail('GIFT_RESERVED');
+        if (/^\[(html|markdown|moodle|plain|format)\]/i.test(text)) return fail('GIFT_FORMAT');
+        const letter = letters[options.length];
+        options.push({letter, text});
+        if (marker === '=') correct = letter;
+        skipSpace();
+      }
+      if (source[at++] !== '}') return fail('GIFT_STRUCTURE');
+      skipSpace();
+      if (at !== source.length) return fail('GIFT_STRUCTURE');
+      if (options.length < 2) return fail('GIFT_COUNT');
+      if (!correct) return fail('GIFT_KEY');
+      accept(start, question, title, options, correct);
+    }
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (!trimmed) { parseBlock(); continue; }
+      if (trimmed.startsWith('//')) {
+        // Preserve line offsets for diagnostics if comments occur inside an item.
+        if (block.length) block.push('');
+        continue;
+      }
+      if (!block.length) start = i + 1;
+      block.push(lines[i]);
+    }
+    parseBlock();
+  }
+  function audit(raw, mode = "auto") {
     const issues=[], rows=[], stats={A:0,B:0,C:0,D:0};
     const add=(level,line,code,detail='')=>issues.push({level,line,code,detail});
     raw=String(raw).replace(/^\uFEFF/,'');
@@ -55,20 +142,12 @@
     const lines=raw.split(/\r\n|\n|\r/);
     const headIndex=lines.findIndex(l=>l.trim());
     if(headIndex<0){add('error',1,'EMPTY');return {rows,issues,stats,format:'unknown'};}
-    const {format,split}=detect(lines[headIndex]);
-    const header=split(lines[headIndex])?.map(s=>s.trim().toLowerCase())||[];
-    if(new Set(header).size!==header.length||required.some(k=>!header.includes(k))){
-      add('error',headIndex+1,'HEADER');return {rows,issues,stats,format};
-    }
+    const detected = detect(lines[headIndex]);
+    const isGift = mode === 'gift' || (mode === 'auto' &&
+      detected.format === 'unknown' && (/^\s*(::|\/\/|\$CATEGORY:|\[plain\])/.test(lines[headIndex]) || raw.includes('{')));
+    const format = isGift ? 'moodle-gift' : detected.format;
     const seen=new Map(),titles=new Map();
-    for(let i=headIndex+1;i<lines.length;i++){
-      if(!lines[i].trim())continue;
-      const line=i+1,cells=split(lines[i]);
-      if(!cells){add('error',line,'CSV_QUOTE');continue;}
-      if(cells.length!==header.length){add('error',line,'COLUMNS');continue;}
-      const get=k=>(cells[header.indexOf(k)]||'').trim();
-      const q=get('question'),title=get('title'),correct=get('correct').toUpperCase();
-      const options=letters.map(l=>({letter:l,text:get(l.toLowerCase())})).filter(o=>o.text);
+    function accept(line,q,title,options,correct) {
       if(!q)add('error',line,'QUESTION');
       if(options.length<2)add('error',line,'OPTIONS');
       if(!options.some(o=>o.letter===correct))add('error',line,'KEY');
@@ -76,6 +155,7 @@
       if(new Set(keys).size!==keys.length)add('error',line,'DUP_OPTION');
       if(options.some((o,j)=>o.letter!==letters[j]))add('error',line,'GAP');
       if(options.some(o=>/^%|->/u.test(o.text)))add('error',line,'GIFT_RESERVED');
+      if(options.some(o=>/^\[(html|markdown|moodle|plain|format)\]/i.test(o.text)))add('error',line,'GIFT_FORMAT');
       if(q&&seen.has(norm(q)))add('warning',line,'DUP_QUESTION',String(seen.get(norm(q))));
       else if(q)seen.set(norm(q),line);
       if(title&&titles.has(norm(title)))add('warning',line,'DUP_TITLE',String(titles.get(norm(title))));
@@ -83,7 +163,26 @@
       if(options.some(o=>o.letter===correct))stats[correct]++;
       rows.push({line,question:q,title,options,correct});
     }
-    if(!rows.length)add('error',headIndex+1,'NO_ROWS');
+    if (isGift) {
+      readGift(lines, accept, add);
+    } else {
+      const split = detected.split;
+      const header=split(lines[headIndex])?.map(s=>s.trim().toLowerCase())||[];
+      if(new Set(header).size!==header.length||required.some(k=>!header.includes(k))){
+        add('error',headIndex+1,'HEADER');return {rows,issues,stats,format};
+      }
+      for(let i=headIndex+1;i<lines.length;i++){
+        if(!lines[i].trim())continue;
+        const line=i+1,cells=split(lines[i]);
+        if(!cells){add('error',line,'CSV_QUOTE');continue;}
+        if(cells.length!==header.length){add('error',line,'COLUMNS');continue;}
+        const get=k=>(cells[header.indexOf(k)]||'').trim();
+        const q=get('question'),title=get('title'),correct=get('correct').toUpperCase();
+        const options=letters.map(l=>({letter:l,text:get(l.toLowerCase())})).filter(o=>o.text);
+        accept(line,q,title,options,correct);
+      }
+    }
+    if(!rows.length && !(isGift && issues.length))add('error',headIndex+1,'NO_ROWS');
     // Conservative token similarity, skipped for large banks to bound browser work.
     if(rows.length>MAX_SIMILARITY_ROWS)add('warning',0,'SIMILARITY_LIMIT',String(MAX_SIMILARITY_ROWS));
     else {

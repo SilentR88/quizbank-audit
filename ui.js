@@ -3,8 +3,20 @@
 const $=id=>document.getElementById(id);
 const dictionaries={
  en:{
- tag:'Check question banks, export GIFT, create printable quiz variants.',source:'1. Import questions',help:'Paste a spreadsheet or open CSV/TSV. Columns: question, A, B, C, D, correct (A–D), optional title. One question per row. Leave unused options empty.',
- demo:'Load example',template:'TSV template',csvTemplate:'CSV template',check:'Run audit',audit:'2. Quality report',questions:'Questions',errors:'Errors',warnings:'Warnings',positions:'Correct answer positions',output:'3. Moodle GIFT export',
+ 'moodle-gift':'Moodle GIFT',giftDemo:'GIFT example',inputMode:'Input format',auto:'Automatic',tables:'CSV / TSV',fileLabel:'Open GIFT, CSV or TSV file',inputLabel:'Question bank in GIFT, CSV or TSV',filterLabel:'Filter issues',
+ GIFT_CATEGORY:'Category directives cannot be preserved. Import one category at a time without the directive.',
+ GIFT_TITLE:'Use ::Title:: before the question or omit the title.',
+ GIFT_FORMAT:'Only plain text is supported. Remove formatting after reviewing the content.',
+ GIFT_ESCAPE:'Unsupported backslash escape. Check the original text.',
+ GIFT_STRUCTURE:'Expected a question followed by {answers}. Separate questions with a blank line.',
+ GIFT_FEEDBACK:'Feedback cannot be preserved. Keep the original GIFT file.',
+ GIFT_TYPE:'Use single-answer multiple choice with = and ~ markers.',
+ GIFT_COUNT:'Each question needs 2–4 answers.',
+ GIFT_KEY:'Mark exactly one correct answer with =.',
+ GIFT_EMPTY_OPTION:'An answer marker has no answer text.',
+
+ tag:'Check question banks, export GIFT, create printable quiz variants.',source:'1. Import questions',help:'Paste or open GIFT, CSV or TSV. For GIFT, separate questions with a blank line and mark one correct answer (=) and 1–3 alternatives (~). For tables, use question, A, B, C, D, correct and optional title.',
+ demo:'Table example',template:'TSV template',csvTemplate:'CSV template',check:'Run audit',audit:'2. Quality report',questions:'Questions',errors:'Errors',warnings:'Warnings',positions:'Correct answer positions',output:'3. Moodle GIFT export',
  giftHelp:'Resolve all errors to enable export. Review warnings before importing.',gift:'Download GIFT',key:'Answer key',report:'JSON report',privacy:'Local processing · No uploads, analytics or accounts · Single-answer multiple choice · MIT license · Independent of Moodle.',
  sourceLink:'Source code & feedback',dirty:'Run the audit to update the report.',ok:'No issues found by this audit.',done:'Audit complete.',fileError:'Could not read the file as UTF-8.',line:'Row',bank:'Bank',
  EMPTY:'Input is empty.',HEADER:'Missing or duplicate headers. Required: question, A, B, C, D, correct.',COLUMNS:'Unexpected number of columns.',QUESTION:'Missing question text.',OPTIONS:'At least two options are required.',KEY:'Correct answer must refer to a nonempty option A–D.',DUP_OPTION:'Duplicate answer options.',
@@ -15,8 +27,20 @@ const dictionaries={
  seedLabel:'Seed',generate:'Generate variants',chooseVariant:'Version',sheet:'Student sheet (TXT)',variantKey:'Variant answer key',variantGift:'Variant GIFT',print:'Print / PDF',variantName:'Variant',variantEmpty:'Run a successful audit, then generate variants.',variantDirty:'Generate variants for the current seed.',fileTooLarge:'File is larger than 8 MB.'
  },
  ru:{
- tag:'Проверяйте банки заданий, экспортируйте GIFT, создавайте варианты контрольных.',source:'1. Импорт заданий',help:'Вставьте таблицу или откройте CSV/TSV. Колонки: question, A, B, C, D, correct (A–D), необязательная title. Один вопрос в строке. Лишние варианты оставляйте пустыми.',
- demo:'Загрузить пример',template:'Шаблон TSV',csvTemplate:'Шаблон CSV',check:'Проверить',audit:'2. Отчёт о качестве',questions:'Вопросы',errors:'Ошибки',warnings:'Замечания',positions:'Позиции правильных ответов',output:'3. Экспорт GIFT для Moodle',
+ 'moodle-gift':'Moodle GIFT',giftDemo:'Пример GIFT',inputMode:'Формат ввода',auto:'Авто',tables:'CSV / TSV',fileLabel:'Открыть файл GIFT, CSV или TSV',inputLabel:'Банк вопросов GIFT, CSV или TSV',filterLabel:'Фильтр замечаний',
+ GIFT_CATEGORY:'Категории пока не сохраняются. Откройте одну категорию без директивы $CATEGORY.',
+ GIFT_TITLE:'Укажите название в виде ::Название:: или уберите его.',
+ GIFT_FORMAT:'Поддерживается только обычный текст. Проверьте содержимое перед удалением разметки.',
+ GIFT_ESCAPE:'Неизвестная комбинация с обратной косой чертой. Проверьте исходный текст.',
+ GIFT_STRUCTURE:'После вопроса нужны ответы в фигурных скобках. Между вопросами оставьте пустую строку.',
+ GIFT_FEEDBACK:'Пояснения к ответам пока не поддерживаются. Сохраните исходный GIFT.',
+ GIFT_TYPE:'Поддерживаются вопросы с одним верным ответом. Используйте знаки = и ~.',
+ GIFT_COUNT:'Нужно от двух до четырёх вариантов ответа.',
+ GIFT_KEY:'Отметьте ровно один верный ответ знаком =.',
+ GIFT_EMPTY_OPTION:'После знака ответа нет текста.',
+
+ tag:'Проверяйте банки заданий, экспортируйте GIFT, создавайте варианты контрольных.',source:'1. Импорт заданий',help:'Вставьте текст или откройте GIFT, CSV или TSV. В GIFT разделяйте вопросы пустой строкой. Отметьте один верный ответ знаком = и ещё 1–3 варианта знаком ~. Для таблиц нужны столбцы question, A, B, C, D, correct. Название можно добавить в title.',
+ demo:'Пример таблицы',template:'Шаблон TSV',csvTemplate:'Шаблон CSV',check:'Проверить',audit:'2. Отчёт о качестве',questions:'Вопросы',errors:'Ошибки',warnings:'Замечания',positions:'Позиции правильных ответов',output:'3. Экспорт GIFT для Moodle',
  giftHelp:'Исправьте все ошибки для экспорта. Проверьте замечания перед импортом.',gift:'Скачать GIFT',key:'Ключ ответов',report:'Отчёт JSON',privacy:'Локальная обработка · Без загрузки данных, аналитики и аккаунтов · Один правильный ответ · Лицензия MIT · Независимый проект.',
  sourceLink:'Исходный код и обратная связь',dirty:'Запустите проверку, чтобы обновить отчёт.',ok:'Проверка не выявила замечаний.',done:'Проверка завершена.',fileError:'Не удалось прочитать файл в UTF-8.',line:'Строка',bank:'Банк',
  EMPTY:'Нет данных.',HEADER:'Нет нужных заголовков или они повторяются. Нужны: question, A, B, C, D, correct.',COLUMNS:'Неверное количество столбцов.',QUESTION:'Нет текста вопроса.',OPTIONS:'Нужно не менее двух вариантов.',KEY:'Правильный ответ должен указывать на заполненный вариант A–D.',DUP_OPTION:'Повторяющиеся варианты ответа.',
@@ -79,10 +103,21 @@ function render(){
  $('preview').textContent=can?QuizBank.exportGift(result):'';$('status').textContent=t(result?'done':'dirty');
  renderVariant();
 }
-function check(){result=QuizBank.audit($('input').value);variants=null;render();}
+function check(){result=QuizBank.audit($('input').value,$('mode').value);variants=null;render();}
 function dirty(){result=null;variants=null;render();}
-$('lang').addEventListener('change',()=>{lang=$('lang').value;document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));render();});
-$('demo').addEventListener('click',()=>{$('input').value=serialize(samples[lang],'\t');check();});
+$('lang').addEventListener('change',()=>{lang=$('lang').value;document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+ for(const id of ['file','input','filter'])$(id).setAttribute('aria-label',t(id+'Label'));
+ render();});
+function loadExample(gift) {
+ const table=serialize(samples[lang],'\t');
+ $('mode').value='auto';
+ $('filter').value='all';
+ $('input').value=gift?QuizBank.exportGift(QuizBank.audit(table)):table;
+ check();
+}
+$('demo').addEventListener('click',()=>loadExample(false));
+$('giftDemo').addEventListener('click',()=>loadExample(true));
+$('mode').addEventListener('change',()=>{if($('input').value.trim())check();else dirty();});
 $('template').addEventListener('click',()=>download('quiz-template.tsv',serialize(samples[lang],'\t'),'text/tab-separated-values;charset=utf-8'));
 $('csvTemplate').addEventListener('click',()=>download('quiz-template.csv','\uFEFF'+serialize(samples[lang],';'),'text/csv;charset=utf-8'));
 $('input').addEventListener('input',dirty);$('check').addEventListener('click',check);$('filter').addEventListener('change',renderIssues);
