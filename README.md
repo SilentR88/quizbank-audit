@@ -42,6 +42,12 @@ The same CLI automatically detects comma CSV, semicolon CSV, and TSV. Exit codes
 
 Version 0.2.0 supports single-answer multiple choice with 2–4 plain-text options. CSV supports comma or semicolon separators, quoted fields and escaped double quotes; one question must occupy one physical line. TSV uses literal tabs with no quotes or embedded tabs. The audit rejects inputs larger than 2 million JavaScript characters. No existing GIFT import, images, weighted answers or matching. Exact normalized duplicates and conservative near-duplicate warnings cannot establish pedagogical correctness. Moodle's own import must be checked separately. No independent adoption or compatibility certification is claimed. See [Moodle GIFT documentation](https://docs.moodle.org/500/en/GIFT).
 
+## Reproducible checks and educator feedback
+
+Run `npm run benchmark` to generate synthetic banks of 100, 1,000 and 5,000 questions, measure audit, shuffling and export times, and verify that four deliberately inserted faults are detected. This measures a narrow synthetic workload, not classroom adoption. See [BENCHMARK.md](BENCHMARK.md) for a sample result and limitations.
+
+Try the [10-minute educator pilot](PILOT.md) and report anonymized feedback. See the [security policy](SECURITY.md) and [maintenance workflow](MAINTAINERS.md).
+
 ## Contributing
 
 Real examples and feedback from educators are welcome. Use anonymized or synthetic questions, not student data or restricted assessments. See [CONTRIBUTING.md](CONTRIBUTING.md) and [ROADMAP.md](ROADMAP.md).

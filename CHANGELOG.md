@@ -9,6 +9,8 @@
 - Add print/PDF styling and CSV templates.
 - Add 11 regression tests for CSV, similarity limits, deterministic variants and answer-key correctness (22 tests total).
 
+- Add a reproducible synthetic benchmark, educator pilot protocol, security and maintenance documentation.
+
 ## 0.1.0 — initial public version
 
 - Offline English/Russian browser UI, TSV input, audit checks, GIFT/answer-key/JSON downloads.
