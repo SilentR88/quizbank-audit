@@ -1,0 +1,15 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {audit,exportGift,answerKey,escapeGift}=require('../core.js');
+const h='question\tA\tB\tC\tD\tcorrect\ttitle\n';
+const good='Что такое SQL?\tЯзык\tУстройство\t\t\tA\tSQL';
+const codes=r=>r.issues.map(i=>i.code);
+test('valid UTF-8 bank and GIFT export',()=>{const r=audit(h+good);assert.deepEqual(r.issues,[]);assert.match(exportGift(r),/::SQL::\[plain\]Что такое SQL\?/);assert.match(exportGift(r),/=Язык/);assert.equal(answerKey(r),'1. A — Язык\n');});
+test('BOM, CRLF and case-insensitive headers',()=>assert.equal(audit('\uFEFF'+(h+good).replaceAll('\n','\r\n')).rows.length,1));
+test('empty and invalid headers',()=>{assert.deepEqual(codes(audit('')),['EMPTY']);assert.deepEqual(codes(audit('foo\tbar')),['HEADER']);});
+test('malformed row is rejected',()=>assert.ok(codes(audit(h+'x\ty')).includes('COLUMNS')));
+test('missing text, answer and options',()=>{const r=audit(h+'\tA\t\t\t\tD\t');for(const code of ['QUESTION','OPTIONS','KEY'])assert.ok(codes(r).includes(code));assert.throws(()=>exportGift(r));});
+test('normalized duplicates and empty option gaps',()=>{const r=audit(h+'Q\tOne\t\tONE\t\tA\tx\n q \t1\t2\t\t\tB\tX');for(const code of ['DUP_OPTION','GAP','DUP_QUESTION','DUP_TITLE'])assert.ok(codes(r).includes(code));});
+test('position bias on ten four-option questions',()=>{const rows=Array.from({length:10},(_,i)=>`Q${i}\t1\t2\t3\t4\tA\t`);assert.ok(codes(audit(h+rows.join('\n'))).includes('BIAS'));});
+test('GIFT reserved text and escaping',()=>{assert.equal(escapeGift('x={a} ~#:'),'x\\=\\{a\\} \\~\\#\\:');assert.ok(codes(audit(h+'Q\t%50%\tB\t\t\tA\t')).includes('GIFT_RESERVED'));});
+test('question-only header rejected as empty bank',()=>assert.ok(codes(audit(h)).includes('NO_ROWS')));
+test('warnings do not block export',()=>{const r=audit(h+good+'\n'+good);assert.ok(codes(r).includes('DUP_QUESTION'));assert.equal(exportGift(r).match(/::SQL::/g).length,2);});
+test('gaps cannot produce a mismatched answer key',()=>{const r=audit(h+'Q\tOne\t\tThree\t\tC\t');assert.ok(r.issues.some(i=>i.level==='error'&&i.code==='GAP'));assert.throws(()=>answerKey(r));});
