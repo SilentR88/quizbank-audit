@@ -2,35 +2,107 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const dictionaries={
- en:{tag:'Check question banks before importing them into Moodle.',source:'1. Question bank (TSV)',help:'Paste a spreadsheet with columns question, A, B, C, D, correct (A–D), and optional title. One question per row. Leave unused options empty.',demo:'Load example',template:'Download template',check:'Run audit',audit:'2. Quality report',questions:'Questions',errors:'Errors',warnings:'Warnings',positions:'Correct answer positions',output:'3. GIFT preview',gift:'Download GIFT',key:'Answer key',report:'JSON report',privacy:'Offline by design · No uploads, analytics, or accounts · Supports single-answer multiple choice only · MIT license · Independent of Moodle.',dirty:'Run the audit to update the report.',ok:'No issues found by this audit.',done:'Audit complete.',fileError:'Could not read the file as UTF-8.',line:'Row',bank:'Bank',EMPTY:'Input is empty.',HEADER:'Missing or duplicate headers. Required: question, A, B, C, D, correct.',COLUMNS:'Unexpected number of columns.',QUESTION:'Missing question text.',OPTIONS:'At least two options are required.',KEY:'Correct answer must refer to a nonempty option A–D.',DUP_OPTION:'Duplicate answer options.',GAP:'There is an empty option before a filled option.',GIFT_RESERVED:'Answer begins with % or contains ->; unsupported by this exporter.',DUP_QUESTION:'Duplicate question; first occurrence at row',DUP_TITLE:'Duplicate title; first occurrence at row',NO_ROWS:'No question rows.',BIAS:'Potential position bias among questions with four options:'},
- ru:{tag:'Проверьте банк заданий перед импортом в Moodle.',source:'1. Банк заданий (TSV)',help:'Скопируйте таблицу с колонками question, A, B, C, D, correct (A–D) и необязательной title. Один вопрос в строке. Лишние варианты оставляйте пустыми.',demo:'Загрузить пример',template:'Скачать шаблон',check:'Проверить',audit:'2. Отчёт о качестве',questions:'Вопросы',errors:'Ошибки',warnings:'Замечания',positions:'Позиции правильных ответов',output:'3. Предпросмотр GIFT',gift:'Скачать GIFT',key:'Ключ ответов',report:'Отчёт JSON',privacy:'Работает офлайн · Без загрузки данных, аналитики и аккаунтов · Только задания с одним правильным ответом · Лицензия MIT · Независимый проект.',dirty:'Запустите проверку, чтобы обновить отчёт.',ok:'Проверка не выявила замечаний.',done:'Проверка завершена.',fileError:'Не удалось прочитать файл в UTF-8.',line:'Строка',bank:'Банк',EMPTY:'Нет данных.',HEADER:'Нет нужных заголовков или они повторяются. Нужны: question, A, B, C, D, correct.',COLUMNS:'Неверное количество столбцов.',QUESTION:'Нет текста вопроса.',OPTIONS:'Нужно не менее двух вариантов.',KEY:'Правильный ответ должен указывать на заполненный вариант A–D.',DUP_OPTION:'Повторяющиеся варианты ответа.',GAP:'Есть пустой вариант перед заполненным.',GIFT_RESERVED:'Ответ начинается с % или содержит ->; экспорт не поддерживается.',DUP_QUESTION:'Повтор вопроса; первая строка',DUP_TITLE:'Повтор названия; первая строка',NO_ROWS:'Нет строк с вопросами.',BIAS:'Возможный перекос правильных ответов в заданиях с четырьмя вариантами:'}
+ en:{
+ tag:'Check question banks, export GIFT, create printable quiz variants.',source:'1. Import questions',help:'Paste a spreadsheet or open CSV/TSV. Columns: question, A, B, C, D, correct (A–D), optional title. One question per row. Leave unused options empty.',
+ demo:'Load example',template:'TSV template',csvTemplate:'CSV template',check:'Run audit',audit:'2. Quality report',questions:'Questions',errors:'Errors',warnings:'Warnings',positions:'Correct answer positions',output:'3. Moodle GIFT export',
+ giftHelp:'Resolve all errors to enable export. Review warnings before importing.',gift:'Download GIFT',key:'Answer key',report:'JSON report',privacy:'Local processing · No uploads, analytics or accounts · Single-answer multiple choice · MIT license · Independent of Moodle.',
+ sourceLink:'Source code & feedback',dirty:'Run the audit to update the report.',ok:'No issues found by this audit.',done:'Audit complete.',fileError:'Could not read the file as UTF-8.',line:'Row',bank:'Bank',
+ EMPTY:'Input is empty.',HEADER:'Missing or duplicate headers. Required: question, A, B, C, D, correct.',COLUMNS:'Unexpected number of columns.',QUESTION:'Missing question text.',OPTIONS:'At least two options are required.',KEY:'Correct answer must refer to a nonempty option A–D.',DUP_OPTION:'Duplicate answer options.',
+ GAP:'There is an empty option before a filled option.',GIFT_RESERVED:'Answer begins with % or contains ->; unsupported by this exporter.',DUP_QUESTION:'Duplicate question; first occurrence at row',DUP_TITLE:'Duplicate title; first occurrence at row',NO_ROWS:'No question rows.',BIAS:'Potential position bias among questions with four options:',
+ CSV_QUOTE:'Invalid CSV quoting or multiline cell. One question per physical line is required.',NEAR_DUPLICATE:'Very similar question; review alongside row',SIMILARITY_LIMIT:'Near-duplicate scan skipped for banks larger than this number of questions:',TOO_LARGE:'Input exceeds the limit of 2 million characters.',
+ allIssues:'All issues',onlyErrors:'Errors only',onlyWarnings:'Warnings only',noFiltered:'No issues match this filter.',jumpHelp:'Select an issue to highlight its source row.',formatLabel:'Detected format:',tsv:'TSV', 'csv-comma':'CSV (comma)', 'csv-semicolon':'CSV (semicolon)',unknown:'Unknown',
+ variants:'4. Printable quiz variants',variantHelp:"Generate two reproducible versions with shuffled question order and balanced correct-answer positions. Student sheets never include the key. Keep each variant's matching key.",
+ seedLabel:'Seed',generate:'Generate variants',chooseVariant:'Version',sheet:'Student sheet (TXT)',variantKey:'Variant answer key',variantGift:'Variant GIFT',print:'Print / PDF',variantName:'Variant',variantEmpty:'Run a successful audit, then generate variants.',variantDirty:'Generate variants for the current seed.',fileTooLarge:'File is larger than 8 MB.'
+ },
+ ru:{
+ tag:'Проверяйте банки заданий, экспортируйте GIFT, создавайте варианты контрольных.',source:'1. Импорт заданий',help:'Вставьте таблицу или откройте CSV/TSV. Колонки: question, A, B, C, D, correct (A–D), необязательная title. Один вопрос в строке. Лишние варианты оставляйте пустыми.',
+ demo:'Загрузить пример',template:'Шаблон TSV',csvTemplate:'Шаблон CSV',check:'Проверить',audit:'2. Отчёт о качестве',questions:'Вопросы',errors:'Ошибки',warnings:'Замечания',positions:'Позиции правильных ответов',output:'3. Экспорт GIFT для Moodle',
+ giftHelp:'Исправьте все ошибки для экспорта. Проверьте замечания перед импортом.',gift:'Скачать GIFT',key:'Ключ ответов',report:'Отчёт JSON',privacy:'Локальная обработка · Без загрузки данных, аналитики и аккаунтов · Один правильный ответ · Лицензия MIT · Независимый проект.',
+ sourceLink:'Исходный код и обратная связь',dirty:'Запустите проверку, чтобы обновить отчёт.',ok:'Проверка не выявила замечаний.',done:'Проверка завершена.',fileError:'Не удалось прочитать файл в UTF-8.',line:'Строка',bank:'Банк',
+ EMPTY:'Нет данных.',HEADER:'Нет нужных заголовков или они повторяются. Нужны: question, A, B, C, D, correct.',COLUMNS:'Неверное количество столбцов.',QUESTION:'Нет текста вопроса.',OPTIONS:'Нужно не менее двух вариантов.',KEY:'Правильный ответ должен указывать на заполненный вариант A–D.',DUP_OPTION:'Повторяющиеся варианты ответа.',
+ GAP:'Есть пустой вариант перед заполненным.',GIFT_RESERVED:'Ответ начинается с % или содержит ->; экспорт не поддерживается.',DUP_QUESTION:'Повтор вопроса; первая строка',DUP_TITLE:'Повтор названия; первая строка',NO_ROWS:'Нет строк с вопросами.',BIAS:'Возможный перекос правильных ответов в заданиях с четырьмя вариантами:',
+ CSV_QUOTE:'Некорректные кавычки CSV или многострочная ячейка. Один вопрос должен занимать одну физическую строку.',NEAR_DUPLICATE:'Очень похожий вопрос; сравните со строкой',SIMILARITY_LIMIT:'Поиск похожих вопросов пропущен: банк превышает лимит по числу вопросов',TOO_LARGE:'Превышен лимит ввода: 2 млн символов.',
+ allIssues:'Все замечания',onlyErrors:'Только ошибки',onlyWarnings:'Только предупреждения',noFiltered:'Нет замечаний этого типа.',jumpHelp:'Нажмите на замечание, чтобы выделить исходную строку.',formatLabel:'Распознанный формат:',tsv:'TSV', 'csv-comma':'CSV (запятая)', 'csv-semicolon':'CSV (точка с запятой)',unknown:'Не определён',
+ variants:'4. Варианты контрольной для печати',variantHelp:'Сформируйте два воспроизводимых варианта с перемешанными вопросами и сбалансированными позициями правильных ответов. В листе для студентов нет ключа; сохраняйте соответствующий ключ каждого варианта.',
+ seedLabel:'Код генерации',generate:'Создать варианты',chooseVariant:'Вариант',sheet:'Задания (TXT)',variantKey:'Ключ варианта',variantGift:'GIFT варианта',print:'Печать / PDF',variantName:'Вариант',variantEmpty:'Проверьте банк без ошибок и создайте варианты.',variantDirty:'Создайте варианты с текущим кодом генерации.',fileTooLarge:'Размер файла превышает 8 МБ.'
+ }
 };
-const header='question\tA\tB\tC\tD\tcorrect\ttitle';
-const samples={en:[header,'What does SQL stand for?\tStructured Query Language\tSimple Queue Logic\tSystem Query List\tStandard Quality Level\tA\tSQL','Which is a primary key?\tA color\tA unique row identifier\tA file name\tA comment\tB\tKeys'],ru:[header,'Что обозначает SQL?\tЯзык структурированных запросов\tГрафический редактор\tТип процессора\tПротокол почты\tA\tSQL','Что такое первичный ключ?\tЦвет таблицы\tУникальный идентификатор строки\tИмя файла\tКомментарий\tB\tКлючи']};
-let lang='en', result=null;
+const samples={
+ en:[['question','A','B','C','D','correct','title'],['What does SQL stand for?','Structured Query Language','Simple Queue Logic','System Query List','Standard Quality Level','A','SQL'],['Which is a primary key?','A color','A unique row identifier','A file name','A comment','B','Keys'],['Which operation removes rows from a table?','SELECT','CREATE','DELETE','ORDER BY','C','Delete'],['Which model stores records in tables?','Graph','Document','Key-value','Relational','D','Model']],
+ ru:[['question','A','B','C','D','correct','title'],['Что обозначает SQL?','Язык структурированных запросов','Графический редактор','Тип процессора','Протокол почты','A','SQL'],['Что такое первичный ключ?','Цвет таблицы','Уникальный идентификатор строки','Имя файла','Комментарий','B','Ключи'],['Какая команда удаляет строки таблицы?','SELECT','CREATE','DELETE','ORDER BY','C','Удаление'],['Какая модель хранит записи в таблицах?','Графовая','Документная','Ключ-значение','Реляционная','D','Модель']]
+};
+let lang='en',result=null,variants=null;
 const t=k=>dictionaries[lang][k]||k;
-function download(name,data,type='text/plain;charset=utf-8') {const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function render(){
-  $('total').textContent=result?.rows.length||0;
-  $('errors').textContent=result?.issues.filter(i=>i.level==='error').length||0;
-  $('warnings').textContent=result?.issues.filter(i=>i.level==='warning').length||0;
-  const bars=$('bars'); bars.replaceChildren();const sum=Object.values(result?.stats||{}).reduce((a,b)=>a+b,0);
-  for(const l of ['A','B','C','D']){const n=result?.stats[l]||0;const b=document.createElement('div');b.className='bar';const label=document.createElement('span');label.textContent=l;const track=document.createElement('div');track.className='track';const fill=document.createElement('div');fill.className='fill';fill.style.width=`${sum?n/sum*100:0}%`;track.append(fill);const num=document.createElement('span');num.textContent=n;b.append(label,track,num);bars.append(b);}
-  const list=$('issues');list.replaceChildren();
-  for(const i of result?.issues||[]){const d=document.createElement('div');d.className='issue '+i.level;d.textContent=`${i.line?t('line')+' '+i.line:t('bank')} · ${t(i.code)} ${i.detail}`;list.append(d);}
-  if(result && !result.issues.length)list.textContent=t('ok');
-  const can=!!result&&!result.issues.some(i=>i.level==='error');$('gift').disabled=$('key').disabled=!can;$('report').disabled=!result;
-  $('preview').textContent=can?QuizBank.exportGift(result):'';
-  $('status').textContent=t(result?'done':'dirty');
+const serialize=(rows,separator)=>rows.map(row=>row.map(cell=>separator==='\t'?cell:'"'+cell.replace(/"/g,'""')+'"').join(separator)).join('\n')+'\n';
+function download(name,data,type='text/plain;charset=utf-8'){
+ const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function check(){result=QuizBank.audit($('input').value);render();}
-function dirty(){result=null;render();}
+function jumpToLine(line){
+ if(!line)return;
+ const text=$('input').value;const breaks=[...text.matchAll(/\r\n|\n|\r/g)];
+ const start=line===1?0:(breaks[line-2]?.index||0)+(breaks[line-2]?.[0].length||0);
+ const end=breaks[line-1]?.index??text.length;
+ $('input').focus();$('input').setSelectionRange(start,end);$('input').scrollIntoView({block:'center'});
+}
+function canExport(){return !!result&&result.rows.length>0&&!result.issues.some(i=>i.level==='error');}
+function renderIssues(){
+ const list=$('issues');list.replaceChildren();if(!result)return;
+ const filter=$('filter').value;const issues=result.issues.filter(i=>filter==='all'||i.level===filter);
+ for(const i of issues){
+  const d=document.createElement(i.line?'button':'div');d.className='issue '+i.level;
+  d.textContent=`${i.line?t('line')+' '+i.line:t('bank')} · ${t(i.code)} ${i.detail}`;
+  if(i.line){d.type='button';d.addEventListener('click',()=>jumpToLine(i.line));}
+  list.append(d);
+ }
+ if(!result.issues.length){const p=document.createElement('p');p.className='notice';p.textContent=t('ok');list.append(p);}
+ else if(!issues.length)list.textContent=t('noFiltered');
+}
+function selectedVariant(){return variants?.[$('variantSelect').value]||null;}
+function heading(v){return t('variantName')+' '+v.label;}
+function renderVariant(){
+ const v=selectedVariant();$('generate').disabled=!canExport();$('variantSelect').disabled=!variants;
+ for(const id of ['sheet','variantKey','variantGift','print'])$(id).disabled=!v;
+ $('variantPreview').textContent=v?QuizBank.worksheet(v,heading(v)):(canExport()?t('variantDirty'):t('variantEmpty'));
+}
+function render(){
+ $('total').textContent=result?.rows.length||0;
+ $('errors').textContent=result?.issues.filter(i=>i.level==='error').length||0;
+ $('warnings').textContent=result?.issues.filter(i=>i.level==='warning').length||0;
+ $('format').textContent=result?t('formatLabel')+' '+t(result.format):'';
+ const bars=$('bars');bars.replaceChildren();const sum=Object.values(result?.stats||{}).reduce((a,b)=>a+b,0);
+ for(const l of ['A','B','C','D']){
+  const n=result?.stats[l]||0,b=document.createElement('div'),label=document.createElement('span'),track=document.createElement('div'),fill=document.createElement('div'),num=document.createElement('span');
+  b.className='bar';label.textContent=l;track.className='track';fill.className='fill';fill.style.width=`${sum?n/sum*100:0}%`;track.append(fill);num.textContent=n;b.append(label,track,num);bars.append(b);
+ }
+ renderIssues();
+ const can=canExport();$('gift').disabled=$('key').disabled=!can;$('report').disabled=!result;
+ $('preview').textContent=can?QuizBank.exportGift(result):'';$('status').textContent=t(result?'done':'dirty');
+ renderVariant();
+}
+function check(){result=QuizBank.audit($('input').value);variants=null;render();}
+function dirty(){result=null;variants=null;render();}
 $('lang').addEventListener('change',()=>{lang=$('lang').value;document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));render();});
-$('demo').addEventListener('click',()=>{$('input').value=samples[lang].join('\n');check();});
-$('template').addEventListener('click',()=>download('quiz-template.tsv',samples[lang].join('\n')+'\n','text/tab-separated-values;charset=utf-8'));
-$('input').addEventListener('input',dirty);$('check').addEventListener('click',check);
-$('file').addEventListener('change',async()=>{const f=$('file').files[0];if(!f)return;try{$('input').value=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());check();}catch(e){$('input').value='';dirty();$('status').textContent=t('fileError');}});
+$('demo').addEventListener('click',()=>{$('input').value=serialize(samples[lang],'\t');check();});
+$('template').addEventListener('click',()=>download('quiz-template.tsv',serialize(samples[lang],'\t'),'text/tab-separated-values;charset=utf-8'));
+$('csvTemplate').addEventListener('click',()=>download('quiz-template.csv','\uFEFF'+serialize(samples[lang],';'),'text/csv;charset=utf-8'));
+$('input').addEventListener('input',dirty);$('check').addEventListener('click',check);$('filter').addEventListener('change',renderIssues);
+$('file').addEventListener('change',async()=>{
+ const f=$('file').files[0];if(!f)return;
+ if(f.size>8*1024*1024){$('input').value='';dirty();$('status').textContent=t('fileTooLarge');$('file').value='';return;}
+ try{$('input').value=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());check();}
+ catch(e){$('input').value='';dirty();$('status').textContent=t('fileError');}
+ finally{$('file').value='';}
+});
 $('gift').addEventListener('click',()=>download('questions.gift.txt',QuizBank.exportGift(result)));
 $('key').addEventListener('click',()=>download('answer-key.txt',QuizBank.answerKey(result)));
 $('report').addEventListener('click',()=>download('audit.json',JSON.stringify(result,null,2)+'\n','application/json'));
+$('seed').addEventListener('input',()=>{variants=null;renderVariant();});
+$('generate').addEventListener('click',()=>{
+ const seed=$('seed').value.trim()||'2027';variants={A:QuizBank.variant(result,seed,'A'),B:QuizBank.variant(result,seed,'B')};renderVariant();
+});
+$('variantSelect').addEventListener('change',renderVariant);
+$('sheet').addEventListener('click',()=>{const v=selectedVariant();download('quiz-'+v.label+'.txt',QuizBank.worksheet(v,heading(v)));});
+$('variantKey').addEventListener('click',()=>{const v=selectedVariant();download('key-'+v.label+'.txt',heading(v)+'\n\n'+QuizBank.answerKey(v));});
+$('variantGift').addEventListener('click',()=>{const v=selectedVariant();download('quiz-'+v.label+'.gift.txt',QuizBank.exportGift(v));});
+$('print').addEventListener('click',()=>{if(selectedVariant())window.print();});
 render();
