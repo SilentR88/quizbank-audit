@@ -250,5 +250,86 @@
     ensureValid(result);
     return String(heading)+'\n\n'+result.rows.map((r,i)=>`${i+1}. ${r.question}\n${r.options.map(o=>`   ${o.letter}. ${o.text}`).join('\n')}`).join('\n\n')+'\n';
   }
-  return {audit,exportGift,answerKey,escapeGift,variant,worksheet};
+  // Edit one parsed question in place, keeping unrelated records and columns.
+  function editQuestion(raw, mode, index, draft) {
+    const fail = code => ({error: code});
+    if (raw.length > MAX_CHARS) return fail('TOO_LARGE');
+    if (!draft || typeof draft.question !== 'string' || typeof draft.title !== 'string' ||
+        !Array.isArray(draft.answers) || draft.answers.length > 4 ||
+        draft.answers.some(a=>typeof a !== 'string')) return fail('EDITOR_SOURCE');
+    const question = draft.question.trim(), title = draft.title.trim();
+    const answers = letters.map((_,i) => (draft.answers[i] || '').trim());
+    const correct = draft.correct;
+    if ([draft.question,draft.title,...draft.answers].some(v=>/[\r\n]/.test(v))) return fail('ONE_LINE');
+    if (!question) return fail('QUESTION');
+    if (answers.filter(Boolean).length < 2) return fail('OPTIONS');
+    if (!answers[letters.indexOf(correct)]) return fail('KEY');
+    const options = answers.map((text,i)=>({letter:letters[i],text})).filter(o=>o.text);
+    if (options.some((o,i)=>o.letter!==letters[i])) return fail('GAP');
+    if (new Set(options.map(o=>norm(o.text))).size!==options.length) return fail('DUP_OPTION');
+    if (options.some(o=>/^%|->/.test(o.text))) return fail('GIFT_RESERVED');
+    if (options.some(o=>/^\[(html|markdown|moodle|plain|format)\]/i.test(o.text))) return fail('GIFT_FORMAT');
+    const fresh = !raw.trim();
+    const bank = fresh ? {rows:[],issues:[],format:mode==='table'?'tsv':'moodle-gift'} : audit(raw,mode);
+    const append = index === null;
+    const row = bank.rows[index];
+    if (!append && (!Number.isInteger(index) || !row)) return fail('EDITOR_SOURCE');
+    if (bank.format === 'unknown' || bank.issues.some(i=>i.code==='HEADER')) return fail('EDITOR_SOURCE');
+    if (append && bank.issues.some(i=>i.level==='error' && i.code!=='NO_ROWS')) return fail('EDITOR_SOURCE');
+    const eol = raw.match(/\r\n|\r|\n/)?.[0] || '\n';
+    const lines = raw.split(/\r\n|\r|\n/);
+    const start = append ? lines.length : row.line-1;
+    let end = start+1, replacement;
+    if (bank.format === 'moodle-gift') {
+      const prefix = title ? '::'+escapeGift(title)+'::' : '';
+      const items = options.map(o=>'  '+(o.letter===correct?'=':'~')+escapeGift(o.text));
+      replacement=[prefix+'[plain]'+escapeGift(question)+' {',...items,'}'].join(eol);
+      if (!append) {
+        while(end<lines.length && lines[end].trim()) end++;
+        const comments=lines.slice(start,end).filter(l=>l.trimStart().startsWith('//'));
+        if(comments.length) replacement=comments.join(eol)+eol+replacement;
+        if(start===0 && raw.startsWith('\uFEFF')) replacement='\uFEFF'+replacement;
+      }
+    } else {
+      const header = fresh ? 'question\tA\tB\tC\tD\tcorrect\ttitle' : lines.find(l=>l.trim()).replace(/^\uFEFF/,'');
+      const {split,format}=detect(header);
+      const fields=split(header).map(k=>k.toLowerCase().trim());
+      if(title && !fields.includes('title'))return fail('NO_TITLE_COLUMN');
+      const original=append?[]:split(lines[start]);
+      const changed=new Map([['question',question],['title',title],['correct',correct],
+        ...letters.map((letter,i)=>[letter.toLowerCase(),answers[i]])]);
+      const cells=fields.map((field,i)=>changed.get(field)??original[i]??'');
+      if(format==='tsv'){
+        if(cells.some(v=>v.includes('\t')))return fail('ONE_LINE');
+        replacement=cells.join('\t');
+      }else{
+        replacement=cells.map(v=>'"'+v.replace(/"/g,'""')+'"').join(format==='csv-comma'?',':';');
+      }
+      if(fresh) replacement=header+eol+replacement;
+    }
+    let source;
+    if (fresh) source=replacement+eol;
+    else if (append) {
+      const boundary = /[\r\n]$/.test(raw)?'':eol;
+      source=raw+boundary+(bank.format==='moodle-gift'?eol:'')+replacement+eol;
+    } else {
+      // Slice the original string so even mixed line endings outside the edit survive.
+      const breaks = raw.matchAll(/\r\n|\r|\n/g);
+      let offset=0, stop=raw.length, n=0;
+      for(const br of breaks){
+        n++;
+        if(n===start)offset=br.index+br[0].length;
+        if(n===end){stop=br.index;break;}
+      }
+      source=raw.slice(0,offset)+replacement+raw.slice(stop);
+    }
+    if(source.length>MAX_CHARS)return fail('TOO_LARGE');
+    const after=audit(source,mode);
+    const saved=after.rows[append?bank.rows.length:index];
+    if(after.rows.length!==bank.rows.length+Number(append) || !saved ||
+       saved.question!==question || saved.title!==title || saved.correct!==correct ||
+       JSON.stringify(saved.options)!==JSON.stringify(options))return fail('EDITOR_SOURCE');
+    return {source, result:after};
+  }
+  return {editQuestion,audit,exportGift,answerKey,escapeGift,variant,worksheet};
 });

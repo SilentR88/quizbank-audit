@@ -12,6 +12,14 @@ A dependency-free question-bank toolkit for educators: check GIFT, CSV and TSV b
 4. Download the GIFT file or matching answer key. In Moodle, use Question bank → Import → GIFT format. Review the imported questions before use.
 5. For classroom worksheets, enter a seed and generate variants A/B. Download or print the student sheet and save its matching answer key separately.
 
+## Write or repair a question
+
+Start with **Add question** on an empty page. Enter a prompt, fill A and B, select the correct answer and check the student preview. Save the question. Automatic mode creates a GIFT bank. Choose CSV / TSV before starting to create a TSV instead.
+
+For an existing bank, run the audit and choose a question number. Clicking a diagnostic for a parsed question selects it for editing. **Edit question** opens the same form. Saving reruns the audit and clears generated variants. **Undo edit** restores up to ten changes in this tab. Typing in the source or loading a different bank resets this history.
+
+**Download source** saves the current bank in its original format once errors are resolved. It retains extra table columns and the delimiter. A title needs a `title` column. Edited GIFT items use plain text and any internal comments move above the item. The browser may normalize line endings. Repair unparsed blocks in the source. Save your work before leaving the page.
+
 ## Import a GIFT question bank
 
 Paste the following into the app and run the audit. Expect two questions, no errors and keys B, A.
@@ -58,7 +66,7 @@ The CLI detects GIFT, comma CSV, semicolon CSV and TSV. Override with `--format 
 
 ## Scope and limitations
 
-Version 0.3.0 supports single-answer multiple choice with 2–4 plain-text options. CSV supports comma or semicolon separators, quoted fields and escaped double quotes; one question must occupy one physical line. TSV uses literal tabs with no quotes or embedded tabs. The audit rejects inputs larger than 2 million JavaScript characters. Images, weighted answers and matching remain unsupported. Exact normalized duplicates and conservative near-duplicate warnings cannot establish pedagogical correctness. Moodle's own import must be checked separately. No independent adoption or compatibility certification is claimed. See [Moodle GIFT documentation](https://docs.moodle.org/500/en/GIFT).
+Version 0.4.0 supports single-answer multiple choice with 2–4 plain-text options. CSV supports comma or semicolon separators, quoted fields and escaped double quotes; one question must occupy one physical line. TSV uses literal tabs with no quotes or embedded tabs. The audit rejects inputs larger than 2 million JavaScript characters. Images, weighted answers and matching remain unsupported. Exact normalized duplicates and conservative near-duplicate warnings cannot establish pedagogical correctness. Moodle's own import must be checked separately. No independent adoption or compatibility certification is claimed. See [Moodle GIFT documentation](https://docs.moodle.org/500/en/GIFT).
 
 ## Reproducible checks and educator feedback
 

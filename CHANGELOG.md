@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — Visual question editor
+
+- Create and edit single-answer questions in English or Russian with a live student preview.
+- Validate the selected key, reject duplicate choices and recheck the bank on save.
+- Undo up to ten form edits and download the edited GIFT, CSV or TSV source.
+- Keep additional table columns and preserve unrelated questions during an edit.
+- Keep the current bank on file read errors and ignore stale file reads.
+
 ## 0.3.0 — GIFT import
 
 - Read single-answer GIFT in the browser and CLI with automatic or manual format selection.
