@@ -1,6 +1,6 @@
 {
   "name": "quizbank-audit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Offline GIFT/CSV/TSV quality checks, Moodle GIFT export, and printable quiz variants",
   "license": "MIT",
