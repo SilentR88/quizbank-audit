@@ -1,8 +1,14 @@
-# Roadmap (proposed, not completed)
+# Roadmap
 
+Completed in 0.2:
+- CSV import and TSV compatibility.
+- Bounded near-duplicate detection.
+- Filtered reports with source-line navigation.
+- Reproducible printable variants and matching keys.
+
+Next:
 - Test GIFT imports with real Moodle installations and document version-specific compatibility.
 - Collect feedback from volunteer teachers using anonymized sample questions.
-- Add near-duplicate detection with a configurable threshold.
-- Add printable question sheets and deterministic, balanced variants with matching answer keys.
-- Evaluate support for CSV and additional GIFT question types without compromising correctness.
-- Publish releases and changelogs as verified improvements are made.
+- Add configurable similarity and answer-position thresholds and accessible report navigation refinements.
+- Evaluate import/export for additional GIFT question types without compromising correctness.
+- Document and release verified improvements.

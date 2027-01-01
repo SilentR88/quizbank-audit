@@ -3,7 +3,7 @@
 'use strict';
 const fs=require('node:fs');const {audit,exportGift}=require('./core.js');
 const args=process.argv.slice(2);
-if(!args.length||args.includes('--help')) {console.log('Usage: node cli.cjs input.tsv [--gift output.txt] [--strict]\nJSON audit to stdout; exit 1 for errors (or warnings with --strict), 2 for usage/I/O errors.');process.exit(args.length?0:2);}
+if(!args.length||args.includes('--help')) {console.log('Usage: node cli.cjs input.csv|input.tsv [--gift output.txt] [--strict]\nJSON audit to stdout; exit 1 for errors (or warnings with --strict), 2 for usage/I/O errors.');process.exit(args.length?0:2);}
 const file=args.shift();let target,strict=false;
 while(args.length){const a=args.shift();if(a==='--strict')strict=true;else if(a==='--gift'&&args.length&&!target)target=args.shift();else{console.error('Unknown/incomplete option: '+a);process.exit(2);}}
 try{
