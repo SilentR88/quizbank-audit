@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — GIFT import
+
+- Read single-answer GIFT in the browser and CLI with automatic or manual format selection.
+- Block unsupported features with diagnostics and original line numbers.
+- Add a bilingual GIFT example and explain the supported subset and normalization.
+- Exercise round trips, answer preservation, format handling and mixed valid/invalid banks.
+
 ## 0.2.0 — CSV import and classroom variants
 
 - Detect UTF-8 comma/semicolon CSV with quoted fields and original TSV input.
