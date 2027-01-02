@@ -16,7 +16,7 @@ Completed in 0.2:
 - Reproducible printable variants and matching keys.
 
 Next
-1. Test GIFT imports in disposable Moodle courses and publish results by version.
+1. Extend the Moodle 4.5.10 course import test to a second Moodle version and verify student attempts.
 2. Evaluate editor usability with keyboard-only and mobile workflows.
 3. Collect voluntary, anonymized [educator feedback](PILOT.md). Turn reproducible defects into regression tests.
 4. Evaluate topic filters, difficulty and scoring rules for classroom variants.

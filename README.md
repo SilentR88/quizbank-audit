@@ -35,7 +35,13 @@ Paste the following into the app and run the audit. Expect two questions, no err
 
 Automatic detection accepts plain-text single-answer multiple choice. To override detection, choose **Moodle GIFT** or **CSV / TSV**. Separate questions with a blank line. Use 2–4 nonempty options with one `=` and one to three `~` markers. Titles and the `[plain]` prefix are optional. Keep each stem and each option on one line. Escape literal control characters with a backslash. Full lines starting with `//` are ignored, including comment metadata. Re-export normalizes spacing and adds a title to untitled questions.
 
-Unsupported blocks prevent export of the entire bank. Keep the original file if it contains feedback, categories, weights, formatted text or other question types. The report links to source lines. The automated tests verify our own round trips. Import into a live Moodle installation remains unverified.
+Unsupported blocks prevent export of the entire bank. Keep the original file if it contains feedback, categories, weights, formatted text or other question types. The report links to source lines.
+
+## Moodle compatibility
+
+On 2 January 2027, [a disposable Moodle 4.5.10 course](https://github.com/SilentR88/quizbank-audit/actions/runs/53296638516/job/165052849564) imported four synthetic questions in three forms (original, A and B) using PHP 8.3 and PostgreSQL 16. The test read back 12 questions and 39 answer fractions. It checked course category, prompts, option order, single-answer mode and grades against the original keys.
+
+To repeat the [test](.github/workflows/moodle-course.yml), open **Actions → Moodle course import → Run workflow** with repository write access. The server-side test excludes the browser upload form and student attempts. Preview your own questions before assigning a quiz.
 
 ## What the audit checks
 
@@ -66,7 +72,7 @@ The CLI detects GIFT, comma CSV, semicolon CSV and TSV. Override with `--format 
 
 ## Scope and limitations
 
-Version 0.4.0 supports single-answer multiple choice with 2–4 plain-text options. CSV supports comma or semicolon separators, quoted fields and escaped double quotes; one question must occupy one physical line. TSV uses literal tabs with no quotes or embedded tabs. The audit rejects inputs larger than 2 million JavaScript characters. Images, weighted answers and matching remain unsupported. Exact normalized duplicates and conservative near-duplicate warnings cannot establish pedagogical correctness. Moodle's own import must be checked separately. No independent adoption or compatibility certification is claimed. See [Moodle GIFT documentation](https://docs.moodle.org/500/en/GIFT).
+Version 0.4.0 supports single-answer multiple choice with 2–4 plain-text options. CSV supports comma or semicolon separators, quoted fields and escaped double quotes; one question must occupy one physical line. TSV uses literal tabs with no quotes or embedded tabs. The audit rejects inputs larger than 2 million JavaScript characters. Images, weighted answers and matching remain unsupported. Exact normalized duplicates and conservative near-duplicate warnings cannot establish pedagogical correctness. Check imports on your target Moodle version. No independent adoption or compatibility certification is claimed. See [Moodle GIFT documentation](https://docs.moodle.org/500/en/GIFT).
 
 ## Reproducible checks and educator feedback
 
