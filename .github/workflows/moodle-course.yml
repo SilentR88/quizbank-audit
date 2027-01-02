@@ -1,0 +1,130 @@
+name: Moodle course import
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - core.js
+      - .github/workflows/moodle-course.yml
+permissions:
+  contents: read
+jobs:
+  course:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: moodle
+          POSTGRES_USER: moodle
+          POSTGRES_PASSWORD: local_fixture_only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U moodle"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pgsql, intl, xml, soap, zip, gd, mbstring, curl, sodium, exif
+          ini-values: max_input_vars=5000, memory_limit=512M
+          coverage: none
+      - name: Install Moodle 4.5.10 on a disposable runner
+        env:
+          DBPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir moodle moodledata
+          curl -fsSL --retry 3 https://codeload.github.com/moodle/moodle/tar.gz/b2c2f2a0c5f9a141896df6c322a0b6b29bb77646 -o moodle.tgz
+          tar -xzf moodle.tgz --strip-components=1 -C moodle
+          php moodle/admin/cli/install.php --non-interactive --agree-license \
+            --wwwroot=http://localhost --dataroot="$RUNNER_TEMP/moodledata" \
+            --dbtype=pgsql --dbhost=127.0.0.1 --dbport="$DBPORT" --dbname=moodle \
+            --dbuser=moodle --dbpass=local_fixture_only --fullname=QuizBank --shortname=QB \
+            --adminuser=admin --adminemail=admin@example.invalid --adminpass="Qb!7$(openssl rand -hex 18)"
+      - name: Export a table and two shuffled versions
+        run: |
+          node <<'JS'
+          const {audit,variant,exportGift} = require('./core.js');
+          const {writeFileSync} = require('node:fs');
+          const raw = [
+            ['question','A','B','C','D','correct','title'],
+            ['Язык со знаком #?', 'Java', 'C#', '', '', 'B', 'Языки'],
+            ['2 + 3 = ?', '5', '7', '8', '', 'A', 'Сумма'],
+            ['Which option uses braces?', 'x = y', 'x ~ y', 'C:\\temp', '{a:b}', 'D', 'Symbols'],
+            ['Which statement reads rows?', 'UPDATE', 'CREATE', 'SELECT', 'DELETE', 'C', 'SQL']
+          ].map(row=>row.join('\t')).join('\n');
+          const base = audit(raw);
+          const answers = new Map(base.rows.map(r=>[r.title,r.options.find(o=>o.letter===r.correct).text]));
+          for (const id of ['base','A','B']) {
+            const bank = id==='base' ? base : variant(base,'course',id);
+            const prefix = process.env.RUNNER_TEMP+'/'+id;
+            writeFileSync(prefix+'.gift',exportGift(bank));
+            writeFileSync(prefix+'.json',JSON.stringify(bank.rows.map(r=>({
+              title:r.title, prompt:r.question, choices:r.options.map(o=>o.text), key:answers.get(r.title)
+            }))));
+          }
+          JS
+      - name: Import into a new course and verify persisted answers
+        run: |
+          cd "$RUNNER_TEMP"
+          cat > verify.php <<'PHP'
+          <?php
+          define('CLI_SCRIPT', true);
+          require __DIR__.'/moodle/config.php';
+          require_once $CFG->dirroot.'/course/lib.php';
+          require_once $CFG->libdir.'/questionlib.php';
+          require_once $CFG->dirroot.'/question/format.php';
+          require_once $CFG->dirroot.'/question/format/gift/format.php';
+          \core\session\manager::set_user(get_admin());
+          $course = create_course((object)['fullname'=>'QuizBank test', 'shortname'=>'QA', 'category'=>1]);
+          $context = context_course::instance($course->id);
+          $category = question_make_default_categories([$context]);
+          foreach (['base','A','B'] as $label) {
+              $reader = new qformat_gift();
+              $reader->setCourse($course);
+              $reader->setCategory($category);
+              $reader->setContexts([$context]);
+              $reader->setFilename(__DIR__."/$label.gift");
+              $reader->setRealfilename("$label.gift");
+              $reader->setCatfromfile(false);
+              $reader->setContextfromfile(false);
+              $reader->setStoponerror(true);
+              $reader->set_display_progress(false);
+              if (!$reader->importpreprocess() || !$reader->importprocess() || !$reader->importpostprocess()) {
+                  throw new Exception("Import failed for $label");
+              }
+              $expected = json_decode(file_get_contents(__DIR__."/$label.json"), false, 512, JSON_THROW_ON_ERROR);
+              if (count($reader->questionids) !== 4 || count($expected) !== 4) {
+                  throw new Exception("Unexpected count for $label");
+              }
+              foreach (array_values($reader->questionids) as $index => $id) {
+                  $want = $expected[$index];
+                  $q = $DB->get_record_sql('SELECT q.*, e.questioncategoryid
+                      FROM {question} q JOIN {question_versions} v ON v.questionid = q.id
+                      JOIN {question_bank_entries} e ON e.id = v.questionbankentryid
+                      WHERE q.id = ?', [$id], MUST_EXIST);
+                  $answers = array_values($DB->get_records('question_answers', ['question'=>$id], 'id ASC'));
+                  if ($q->questioncategoryid != $category->id || $q->name !== $want->title ||
+                      $q->questiontext !== $want->prompt || $q->qtype !== 'multichoice' ||
+                      array_column($answers, 'answer') !== $want->choices ||
+                      !$DB->get_field('qtype_multichoice_options', 'single', ['questionid'=>$id], MUST_EXIST)) {
+                      throw new Exception("Question mismatch for $label / $index");
+                  }
+                  foreach ($answers as $a) {
+                      if ((float)$a->fraction !== ($a->answer === $want->key ? 1.0 : 0.0)) {
+                          throw new Exception("Wrong grade for $label / $index");
+                      }
+                  }
+              }
+              echo "Verified $label in PostgreSQL (4 questions, 13 answer fractions)\n";
+          }
+          PHP
+          php verify.php
